@@ -1,0 +1,3 @@
+mode,mean_ms,p95_ms,cache_hit_rate
+high_variation_workload,105.03,401.5,0.79
+repeated_query_workload,83.93,162.28,1.0

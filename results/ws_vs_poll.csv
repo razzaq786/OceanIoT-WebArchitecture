@@ -1,0 +1,4 @@
+n_clients,window_s,poll_requests,poll_bytes,ws_messages,ws_bytes
+10,35,180,14944,40,2840
+50,35,870,72212,200,14200
+100,35,1697,140852,400,28400

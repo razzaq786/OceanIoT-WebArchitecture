@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IoUTWeb — Ocean Sensor Console</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --deep: #08152B;
+    --panel: #0F2340;
+    --panel-2: #14304F;
+    --line: #24466E;
+    --ink: #EAF2FA;
+    --ink-dim: #93AFC9;
+    --teal: #3FD8C8;
+    --coral: #FF7A5C;
+    --amber: #F2B94D;
+    --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:radial-gradient(circle at 20% -10%, #123056 0%, var(--deep) 55%);
+    color:var(--ink); font-family:var(--sans); min-height:100vh;
+  }
+  header{
+    padding:28px 36px 18px; border-bottom:1px solid var(--line);
+    display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+  .brand{display:flex; align-items:baseline; gap:14px;}
+  .brand .mark{
+    width:12px;height:12px;border-radius:50%;
+    background:var(--teal); box-shadow:0 0 14px 3px rgba(63,216,200,.55);
+    display:inline-block; transform:translateY(-1px);
+  }
+  h1{font-size:20px; font-weight:600; letter-spacing:.02em; margin:0;}
+  .sub{color:var(--ink-dim); font-size:13px; font-family:var(--mono);}
+  .status{font-family:var(--mono); font-size:12px; color:var(--ink-dim);}
+  .status b{color:var(--teal); font-weight:600;}
+
+  main{
+    display:grid; grid-template-columns: 320px 1fr; gap:0;
+    min-height:calc(100vh - 84px);
+  }
+  aside{
+    border-right:1px solid var(--line); padding:24px; background:rgba(15,35,64,.4);
+  }
+  .field{margin-bottom:22px;}
+  .field label{
+    display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--ink-dim); margin-bottom:8px; font-family:var(--mono);
+  }
+  select, .chiplist{width:100%;}
+  select{
+    width:100%; background:var(--panel-2); color:var(--ink); border:1px solid var(--line);
+    border-radius:6px; padding:10px 12px; font-family:var(--sans); font-size:14px;
+  }
+  .chiplist{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{
+    border:1px solid var(--line); border-radius:20px; padding:6px 12px; font-size:12.5px;
+    cursor:pointer; color:var(--ink-dim); background:var(--panel-2); user-select:none;
+    transition:.15s;
+  }
+  .chip.active{background:rgba(63,216,200,.18); border-color:var(--teal); color:var(--teal);}
+  .toggle{display:flex; gap:8px; margin-bottom:22px;}
+  .toggle button{
+    flex:1; background:var(--panel-2); color:var(--ink-dim); border:1px solid var(--line);
+    border-radius:6px; padding:10px 0; font-family:var(--mono); font-size:12px; cursor:pointer;
+  }
+  .toggle button.active{background:rgba(63,216,200,.15); border-color:var(--teal); color:var(--teal);}
+  .runbtn{
+    width:100%; padding:13px 0; border-radius:6px; border:none; margin-top:6px;
+    background:linear-gradient(135deg, var(--teal), #2AA99A); color:#04241F; font-weight:600;
+    font-family:var(--sans); font-size:14px; cursor:pointer; letter-spacing:.01em;
+  }
+  .runbtn:active{transform:translateY(1px);}
+
+  section.stage{padding:28px 36px; display:flex; flex-direction:column; gap:22px;}
+  .readout{
+    display:grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap:14px;
+  }
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px;
+  }
+  .card .k{font-size:11px; color:var(--ink-dim); font-family:var(--mono); text-transform:uppercase; letter-spacing:.06em;}
+  .card .v{font-family:var(--mono); font-size:26px; font-weight:600; margin-top:6px; color:var(--teal);}
+  .card .v.small{font-size:15px; color:var(--ink);}
+  .card .u{font-size:12px; color:var(--ink-dim); margin-left:4px;}
+
+  .panel-title{font-size:13px; color:var(--ink-dim); font-family:var(--mono); text-transform:uppercase; letter-spacing:.06em; margin:6px 0 -4px;}
+  canvas{max-height:320px;}
+  .chartbox{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px;}
+
+  .corr-table{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:13px;}
+  .corr-table th, .corr-table td{ text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .corr-table th{color:var(--ink-dim); font-weight:500; text-transform:uppercase; font-size:11px; letter-spacing:.05em;}
+  .bar{height:8px; border-radius:4px; background:var(--panel-2); overflow:hidden;}
+  .bar i{display:block; height:100%; background:linear-gradient(90deg, var(--teal), var(--amber));}
+
+  footer{padding:14px 36px; color:var(--ink-dim); font-family:var(--mono); font-size:11px; border-top:1px solid var(--line);}
+  .pulse{animation:pulse 1.6s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1} 50%{opacity:.35}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="mark pulse" id="liveDot"></span>
+    <div>
+      <h1>IoUTWeb Console</h1>
+      <div class="sub">underwater sensor network · web interface layer</div>
+    </div>
+  </div>
+  <div class="status">WS: <b id="wsStatus">connecting…</b></div>
+</header>
+
+<main>
+  <aside>
+    <div class="field">
+      <label>Data type</label>
+      <div class="toggle">
+        <button id="btnCurrent" class="active">Current</button>
+        <button id="btnHistorical">Historical</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Location</label>
+      <select id="locationSelect"></select>
+    </div>
+
+    <div class="field">
+      <label>Primary sensor</label>
+      <select id="sensorSelect"></select>
+    </div>
+
+    <div class="field">
+      <label>Correlate against</label>
+      <div class="chiplist" id="corrChips"></div>
+    </div>
+
+    <div class="field" id="rangeField" style="display:none">
+      <label>Date range</label>
+      <select id="rangeSelect">
+        <option value="3">Last 3 days</option>
+        <option value="7" selected>Last 7 days</option>
+        <option value="14">Last 14 days</option>
+        <option value="30">Last 30 days</option>
+      </select>
+    </div>
+
+    <button class="runbtn" id="runBtn">View analytics</button>
+  </aside>
+
+  <section class="stage">
+    <div class="panel-title">Live readout</div>
+    <div class="readout" id="readout">
+      <div class="card"><div class="k">Value</div><div class="v">—</div></div>
+      <div class="card"><div class="k">Recorded at</div><div class="v small">—</div></div>
+      <div class="card"><div class="k">Cache</div><div class="v small">—</div></div>
+      <div class="card"><div class="k">Query latency</div><div class="v small">—</div></div>
+    </div>
+
+    <div class="chartbox">
+      <div class="panel-title" style="margin-bottom:10px">Series</div>
+      <canvas id="mainChart"></canvas>
+    </div>
+
+    <div class="chartbox" id="corrBox" style="display:none">
+      <div class="panel-title" style="margin-bottom:10px">Correlation (Pearson r)</div>
+      <table class="corr-table" id="corrTable"></table>
+    </div>
+  </section>
+</main>
+
+<footer>IoUTWeb API · REST + WebSocket · cache layer active · <span id="cacheSize">–</span> keys cached</footer>
+
+<script>
+const API = "http://127.0.0.1:8000";
+let mode = "current";
+let sensors = [], locations = [], selectedSensorId = null, selectedCorrIds = new Set();
+let chart;
+
+async function loadLocations(){
+  const res = await fetch(`${API}/api/locations`);
+  locations = await res.json();
+  const sel = document.getElementById("locationSelect");
+  sel.innerHTML = locations.map(l => `<option value="${l.id}">${l.name}</option>`).join("");
+  sel.onchange = loadSensors;
+  await loadSensors();
+}
+
+async function loadSensors(){
+  const locId = document.getElementById("locationSelect").value;
+  const res = await fetch(`${API}/api/sensors?location_id=${locId}`);
+  sensors = await res.json();
+  const sel = document.getElementById("sensorSelect");
+  sel.innerHTML = sensors.map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+  selectedSensorId = sensors[0]?.id;
+  sel.onchange = () => { selectedSensorId = parseInt(sel.value); renderCorrChips(); };
+  renderCorrChips();
+}
+
+function renderCorrChips(){
+  const box = document.getElementById("corrChips");
+  selectedCorrIds.clear();
+  box.innerHTML = sensors.filter(s => s.id !== parseInt(document.getElementById("sensorSelect").value))
+    .map(s => `<span class="chip" data-id="${s.id}">${s.name}</span>`).join("");
+  box.querySelectorAll(".chip").forEach(chip => {
+    chip.onclick = () => {
+      const id = parseInt(chip.dataset.id);
+      if(selectedCorrIds.has(id)){ selectedCorrIds.delete(id); chip.classList.remove("active"); }
+      else { selectedCorrIds.add(id); chip.classList.add("active"); }
+    };
+  });
+}
+
+document.getElementById("btnCurrent").onclick = () => setMode("current");
+document.getElementById("btnHistorical").onclick = () => setMode("historical");
+function setMode(m){
+  mode = m;
+  document.getElementById("btnCurrent").classList.toggle("active", m==="current");
+  document.getElementById("btnHistorical").classList.toggle("active", m==="historical");
+  document.getElementById("rangeField").style.display = m==="historical" ? "block" : "none";
+}
+
+function fmtNum(v){ return (v===null||v===undefined) ? "—" : Number(v).toFixed(3); }
+
+async function runAnalytics(){
+  const sensorId = parseInt(document.getElementById("sensorSelect").value);
+  const t0 = performance.now();
+
+  if(mode === "current"){
+    const res = await fetch(`${API}/api/current?sensor_id=${sensorId}`);
+    const data = await res.json();
+    const dt = (performance.now() - t0).toFixed(1);
+    setReadout(data.value, data.recorded_at, data.cache_hit, dt);
+    drawSpark(sensorId);
+  } else {
+    const days = parseInt(document.getElementById("rangeSelect").value);
+    const end = new Date("2023-03-02"); // dataset end
+    const start = new Date(end.getTime() - days*86400000);
+    const iso = d => d.toISOString().slice(0,19);
+    const res = await fetch(`${API}/api/historical?sensor_id=${sensorId}&start=${iso(start)}&end=${iso(end)}`);
+    const data = await res.json();
+    const dt = (performance.now() - t0).toFixed(1);
+    const last = data.points[data.points.length-1];
+    setReadout(last?.v, last?.t, data.cache_hit, dt);
+    drawSeries(data.points);
+  }
+
+  if(selectedCorrIds.size > 0){
+    const days = mode === "historical" ? parseInt(document.getElementById("rangeSelect").value) : 14;
+    const end = new Date("2023-03-02");
+    const start = new Date(end.getTime() - days*86400000);
+    const iso = d => d.toISOString().slice(0,19);
+    const res = await fetch(`${API}/api/correlate`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({
+        primary_sensor_id: sensorId,
+        correlate_sensor_ids: [...selectedCorrIds],
+        start: iso(start), end: iso(end)
+      })
+    });
+    const data = await res.json();
+    renderCorrTable(data.correlations);
+  } else {
+    document.getElementById("corrBox").style.display = "none";
+  }
+
+  const health = await (await fetch(`${API}/api/health`)).json();
+  document.getElementById("cacheSize").textContent = health.cache_size;
+}
+
+function setReadout(value, ts, cacheHit, latency){
+  const cards = document.querySelectorAll("#readout .card .v");
+  cards[0].textContent = fmtNum(value);
+  cards[1].textContent = ts || "—";
+  cards[2].textContent = cacheHit ? "HIT" : "MISS";
+  cards[2].style.color = cacheHit ? "#3FD8C8" : "#F2B94D";
+  cards[3].textContent = `${latency} ms`;
+}
+
+function renderCorrTable(correlations){
+  const box = document.getElementById("corrBox");
+  box.style.display = "block";
+  const table = document.getElementById("corrTable");
+  const idToName = id => sensors.find(s=>s.id===parseInt(id))?.name || id;
+  let rows = `<tr><th>Sensor</th><th>Pearson r</th><th></th></tr>`;
+  for(const [id, r] of Object.entries(correlations)){
+    const rv = r===null ? 0 : r;
+    const pct = Math.round(Math.abs(rv)*100);
+    rows += `<tr>
+      <td>${idToName(id)}</td>
+      <td>${r===null?"—":rv.toFixed(3)}</td>
+      <td style="width:40%"><div class="bar"><i style="width:${pct}%"></i></div></td>
+    </tr>`;
+  }
+  table.innerHTML = rows;
+}
+
+function drawSeries(points){
+  const labels = points.map(p => p.t.slice(5,16));
+  const values = points.map(p => p.v);
+  renderChart(labels, values);
+}
+async function drawSpark(sensorId){
+  const end = new Date("2023-03-02");
+  const start = new Date(end.getTime() - 3*86400000);
+  const iso = d => d.toISOString().slice(0,19);
+  const res = await fetch(`${API}/api/historical?sensor_id=${sensorId}&start=${iso(start)}&end=${iso(end)}`);
+  const data = await res.json();
+  drawSeries(data.points);
+}
+function renderChart(labels, values){
+  const ctx = document.getElementById("mainChart");
+  if(chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type:"line",
+    data:{ labels, datasets:[{ data: values, borderColor:"#3FD8C8", backgroundColor:"rgba(63,216,200,.12)",
+      fill:true, tension:.3, pointRadius:0, borderWidth:2 }]},
+    options:{
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ ticks:{color:"#93AFC9", maxTicksLimit:8, font:{family:"IBM Plex Mono", size:10}}, grid:{color:"#1c3a5c"} },
+        y:{ ticks:{color:"#93AFC9", font:{family:"IBM Plex Mono", size:10}}, grid:{color:"#1c3a5c"} }
+      }
+    }
+  });
+}
+
+document.getElementById("runBtn").onclick = runAnalytics;
+
+// WebSocket live indicator (W-Algorithm 3)
+function connectWS(){
+  const ws = new WebSocket("ws://127.0.0.1:8000/ws/live");
+  ws.onopen = () => document.getElementById("wsStatus").textContent = "connected";
+  ws.onclose = () => { document.getElementById("wsStatus").textContent = "reconnecting…"; setTimeout(connectWS, 2000); };
+  ws.onmessage = (evt) => {
+    const msg = JSON.parse(evt.data);
+    // Flash live dot to show a push arrived
+    const dot = document.getElementById("liveDot");
+    dot.style.boxShadow = "0 0 20px 6px rgba(63,216,200,.9)";
+    setTimeout(()=> dot.style.boxShadow = "0 0 14px 3px rgba(63,216,200,.55)", 400);
+  };
+}
+
+(async function init(){
+  await loadLocations();
+  await runAnalytics();
+  connectWS();
+})();
+</script>
+</body>
+</html>
